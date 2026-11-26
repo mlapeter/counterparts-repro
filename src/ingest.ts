@@ -183,7 +183,7 @@ async function ingest(conv: LConv): Promise<void> {
       }
       await boundary(cp, day);
     }
-    await backfillVectors({ counterpart: cp, embedder: embedder() });
+    await backfillVectors({ counterpart: cp, embedder: embedder(), limit: 1_000_000 });
     const remaining = cp.store.unembeddedCount();
     if (remaining > 0) throw new Error(`${remaining} memories left unembedded`);
   } catch (err) {

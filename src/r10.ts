@@ -54,10 +54,11 @@ for (const conv of loadConvs(String(values.data), values.convs)) {
   } finally {
     prep.close();
   }
-  // Provenance: each item's source session, from the base copy (recall writes no memories).
+  // Provenance: each item's source session, read once from the base copy (recall writes no memories).
   const db = new Database(join(base, "counterparts.sqlite"));
-  const originOf = db.query("select coalesce(origin_session, '') as o from memories where id = ?");
-  const sessionOf = (id: string): string | null => /-s(\d+)$/.exec((originOf.get(id) as { o: string } | null)?.o ?? "")?.[1] ?? null;
+  const origin = new Map((db.query("select id, coalesce(origin_session, '') as o from memories").all() as { id: string; o: string }[]).map((r) => [r.id, r.o]));
+  db.close();
+  const sessionOf = (id: string): string | null => /-s(\d+)$/.exec(origin.get(id) ?? "")?.[1] ?? null;
 
   const qs = conv.qa.filter((q) => q.category !== 5);
   for (let idx = 0; idx < qs.length; idx++) {
@@ -87,7 +88,6 @@ for (const conv of loadConvs(String(values.data), values.convs)) {
     const rank = at < 0 ? null : at + 1;
     rows.push({ sample_id: conv.sample_id, idx, category: qa.category, category_name: CATEGORY[qa.category], question: qa.question, expectedSessions: expected, retrievedIds: ids, retrievedSessions: sessions, rank, hit10: rank !== null });
   }
-  db.close();
   console.log(`${conv.sample_id}: ${qs.length} questions`);
 }
 rmSync(work, { recursive: true, force: true });

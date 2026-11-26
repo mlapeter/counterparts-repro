@@ -9,17 +9,18 @@ import "./env.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PKG = join(ROOT, "node_modules", "counterparts", "src");
+const load = (rel: string) => import(pathToFileURL(join(PKG, rel)).href); // a file URL, so Windows paths import too
 
-const core = await import(join(PKG, "core/counterpart.ts"));
-const store = await import(join(PKG, "core/store/index.ts"));
-const time = await import(join(PKG, "core/time.ts"));
-const embed = await import(join(PKG, "adapters/claude-code/embed-client.ts"));
-const vectors = await import(join(PKG, "adapters/claude-code/vectors.ts"));
-const mcp = await import(join(PKG, "adapters/mcp/server.ts"));
+const core = await load("core/counterpart.ts");
+const store = await load("core/store/index.ts");
+const time = await load("core/time.ts");
+const embed = await load("adapters/claude-code/embed-client.ts");
+const vectors = await load("adapters/claude-code/vectors.ts");
+const mcp = await load("adapters/mcp/server.ts");
 
 export const Counterpart = core.Counterpart;
 export const McpServer = mcp.McpServer;

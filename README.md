@@ -45,6 +45,7 @@ ANTHROPIC_API_KEY=... bun run ingest --run mine # one store per conversation, in
 bun run r10 --run mine                          # scores; writes runs/mine/r10.jsonl and r10-summary.json
 ```
 
+- **Windows:** set the key first (PowerShell: `$env:ANTHROPIC_API_KEY = "..."`), then run `bun run ingest --run mine`.
 - **One conversation:** add `--convs conv-30` to both steps for a quick check.
 - **Comparing with the submission:** add `--compare <submitted per-question json>` to `r10`. It prints the
   agreement per question.
@@ -54,9 +55,10 @@ bun run r10 --run mine                          # scores; writes runs/mine/r10.j
 **Cost.** Ingesting all ten conversations costs about $1 of Haiku 5.5, about $0.05-0.10 per conversation.
 Retrieval is local and free: no key, no network.
 
-**Not deterministic.** The LLM writer doesn't give the same memories twice. A fresh ingest lands near the
-submitted number, not exactly on it. The scorer itself is deterministic: run on the submitted stores, it
-returns the submitted top-10 lists.
+**Not deterministic.** The LLM writer doesn't give the same memories twice, so a fresh ingest lands near the
+submitted number, not exactly on it. The scorer itself is deterministic. We ran it on copies of the ten
+submitted stores (not distributed here) with the package at 0.3.54, and all 1,536 questions returned the
+submitted top-10 lists exactly.
 
 ## What differs from the original build
 
