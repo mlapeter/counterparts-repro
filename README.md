@@ -1,7 +1,7 @@
 # Counterparts: LoCoMo retrieval R@10, reproduced
 
 This repo rebuilds Counterparts' LoCoMo retrieval number from the public npm package
-[`counterparts`](https://www.npmjs.com/package/counterparts), pinned to **0.3.54**. Counterparts is a memory
+[`counterparts`](https://www.npmjs.com/package/counterparts), pinned to **0.4.0**. Counterparts is a memory
 layer for Claude: an MCP server that keeps long-term memory across sessions.
 
 Submitted result: **R@10 94.9%** (1,458 of 1,536 questions). R@1 is 73.2%, R@5 93.5% and MRR 81.5%.
@@ -122,8 +122,12 @@ store.
 ## Licences
 
 - **This runner's code:** MIT (`LICENSE`).
-- **The `counterparts` package:** its own licence, see its `LICENSE` in `node_modules/counterparts`. 0.3.x is
-  MIT; 0.4.0 and later are BUSL-1.1.
+- **The `counterparts` package:** under its own licence, see `node_modules/counterparts/LICENSE`. The pinned
+  0.4.0 is under the Business Source License 1.1; earlier 0.3.x releases were MIT.
+  - Its Additional Use Grant allows production use, commercial use included, by individuals and within an
+    organization, as long as the use isn't a Commercial Offering (as the licence defines it).
+  - Running this benchmark is covered.
+  - Each version changes to Apache 2.0 four years after it is published.
 - **The embedder weights** (`counterparts-model-potion`): MIT.
 - **LoCoMo data:** from [snap-research/locomo](https://github.com/snap-research/locomo), under CC BY-NC 4.0
   (non-commercial). It isn't redistributed here: `bun run fetch` downloads it.

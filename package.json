@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
-    "counterparts": "0.3.54",
+    "counterparts": "0.4.0",
     "counterparts-model-potion": "0.1.0"
   }
 }

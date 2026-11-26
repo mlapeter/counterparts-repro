@@ -6,7 +6,7 @@
       "name": "counterparts-locomo-repro",
       "dependencies": {
         "@anthropic-ai/sdk": "1.14.0",
-        "counterparts": "0.3.54",
+        "counterparts": "0.4.0",
         "counterparts-model-potion": "0.1.0",
       },
     },
@@ -20,7 +20,7 @@
 
     "@stablelib/base64": ["@stablelib/base64@1.0.1", "", {}, "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="],
 
-    "counterparts": ["counterparts@0.3.54", "", { "dependencies": { "counterparts-model-potion": "^0.1.0" }, "bin": { "counterparts": "src/adapters/cli/bin/counterparts.mjs", "counterparts-mcp": "src/adapters/mcp/bin/serve.mjs", "counterparts-hook": "src/adapters/claude-code/bin/hook.mjs", "counterparts-dashboard": "src/adapters/dashboard/bin/dashboard.mjs" } }, "sha512-m7CETYak0iZqtKp0EwBleYTazQoAvCbyBd0h5BB0a8gCJ8fFRCr6Yji3GNCjytec+62OXjyySMaHb8YzLUirQg=="],
+    "counterparts": ["counterparts@0.4.0", "", { "dependencies": { "counterparts-model-potion": "^0.1.0" }, "bin": { "counterparts": "src/adapters/cli/bin/counterparts.mjs", "counterparts-mcp": "src/adapters/mcp/bin/serve.mjs", "counterparts-hook": "src/adapters/claude-code/bin/hook.mjs", "counterparts-dashboard": "src/adapters/dashboard/bin/dashboard.mjs" } }, "sha512-FQCifGGgZstec+R8Mf9xjvQe7YlY4OLanba/p6j2IqokfrfYox8puul5ZHWAy/kIP9fGpWkf0k6ZJhAsH6utSg=="],
 
     "counterparts-model-potion": ["counterparts-model-potion@0.1.0", "", {}, "sha512-6J3VEh1sV02rXF4uEkybDt3h9FZ/moMznzboGckjA8Z1GJn+47qTF5v3YWvpLFuOpmXi0m/6JQvXTbIP1QV2aQ=="],
 
