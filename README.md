@@ -36,21 +36,38 @@ while LoCoMo and LongMemEval QA were being run. The R@10 measurement itself was 
 
 ## Run it
 
-Requirements: [bun](https://bun.sh) 1.3 or later. Ingest also needs an Anthropic API key.
+Requirements: [bun](https://bun.sh) 1.3 or later. Ingest also needs one way to call Claude (see the two
+transports below).
 
 ```sh
 bun install
-bun run fetch                                   # data/locomo10.json, pinned commit, sha256-checked
-ANTHROPIC_API_KEY=... bun run ingest --run mine # one store per conversation, in runs/mine/stores
-bun run r10 --run mine                          # scores; writes runs/mine/r10.jsonl and r10-summary.json
+bun run fetch                  # data/locomo10.json, pinned commit, sha256-checked
+bun run ingest --run mine      # one store per conversation, in runs/mine/stores
+bun run r10 --run mine         # scores; writes runs/mine/r10.jsonl and r10-summary.json
 ```
 
-- **Windows:** set the key first (PowerShell: `$env:ANTHROPIC_API_KEY = "..."`), then run `bun run ingest --run mine`.
+### Two ways to run the writer
+
+- **`--transport claude-p` (the default).** This is how the submitted stores were built. It calls Haiku
+  through Claude Code's print mode (`claude -p`) on your Claude subscription, so it needs Claude Code installed
+  and logged in.
+  - Each call is sealed off from your own Claude Code setup: no settings (so none of your hooks or plugins),
+    no MCP servers, no tools, and no saved session. An `ANTHROPIC_API_KEY` in your environment is removed
+    from the call, so it bills the subscription.
+  - This matters if you run a memory tool such as Counterparts in Claude Code: its hooks never see these
+    conversations. `src/claude-p.ts` refuses to make a call that lacks the seal.
+- **`--transport api`.** For people without Claude Code. It calls the Messages API directly with the same
+  system prompt, model and thinking off, and needs `ANTHROPIC_API_KEY`. On Windows PowerShell, set the key
+  with `$env:ANTHROPIC_API_KEY = "..."`.
+  - The transport differs from the build's, and the writer isn't deterministic in any case. A number from
+    this path is near the submission, not identical.
+
 - **One conversation:** add `--convs conv-30` to both steps for a quick check.
 - **Comparing with the submission:** add `--compare <submitted per-question json>` to `r10`. It prints the
   agreement per question.
 - **Resuming:** ingest skips conversations that are already built, so a stopped run resumes.
-- **Cost guard:** `--max-cost` (default $3) stops ingest when it is passed.
+- **Cost guard:** `--max-cost` (default $3) stops ingest when it is passed. Under `claude-p` the spend is
+  Claude Code's own estimate, drawn from your subscription's usage rather than billed.
 
 **Cost.** Ingesting all ten conversations costs about $1 of Haiku 5.5, about $0.05-0.10 per conversation.
 Retrieval is local and free: no key, no network.
@@ -64,9 +81,9 @@ submitted top-10 lists exactly.
 
 - **Writer prompt.** The prompt is unchanged. `src/writer.ts` checks that its sha256 matches the build's
   recorded `writerPromptSha` (`82aefc278898`), and ingest refuses to run if it doesn't.
-- **How the writer is called.** The original harness called Haiku through `claude -p` on a Claude subscription,
-  with a custom system prompt and no tools. This runner calls the Messages API directly with the same system
-  prompt, model and thinking off.
+- **How the writer is called.** The default transport (`claude-p`) uses the same sealed `claude -p` call the
+  original harness made. The Claude Code version differs, though: the build ran in October 2026, so the CLI
+  around the prompt may not be byte-identical. `--transport api` is a further step away from the build.
 - **Package version.** The submitted stores were built and scored with Counterparts from October 2026
   (around 0.3.28). This repo pins the published package. Recall has changed since, so the version is part of
   the result.
@@ -78,6 +95,7 @@ submitted top-10 lists exactly.
 | `scripts/fetch-locomo.ts` | downloads `locomo10.json` into `data/` (gitignored) |
 | `src/ingest.ts` | builds the stores through the Haiku writer |
 | `src/r10.ts` | the scorer |
+| `src/claude-p.ts` | the sealed `claude -p` call (the default transport) |
 | `src/writer.ts` | the writer prompt, word for word, and the reply parser |
 | `src/locomo.ts` | LoCoMo's data shape and dates |
 | `src/counterparts.ts` | every Counterparts internal this runner imports, in one file |

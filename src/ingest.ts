@@ -2,7 +2,11 @@
 /**
  * Build one Counterparts store per LoCoMo conversation, through the LLM writer.
  *
- *   bun src/ingest.ts --run mine [--convs conv-30] [--concurrency 5] [--max-cost 3]
+ *   bun src/ingest.ts --run mine [--convs conv-30] [--concurrency 5] [--max-cost 3] [--transport claude-p|api]
+ *
+ * The writer runs through `claude -p` on your Claude subscription (the default, as the original build ran it;
+ * see `claude-p.ts` for how each call is sealed off from your own Claude Code setup), or through the Messages
+ * API with ANTHROPIC_API_KEY (`--transport api`).
  *
  * Per session, oldest first: the clock moves to the session's time and the store runs its keyless boundary; the
  * writer (Claude Haiku 5.5, thinking off) reads the session with the titles of the memories written so far and
@@ -17,6 +21,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ABOUT_MARKS, ROOT, assertRunDir, backfillVectors, embedder, openStore, packageVersion, parseCalendarDate, saidByOf, statusOf } from "./counterparts.ts";
+import { claudeP } from "./claude-p.ts";
 import { loadConvs, sessionsOf, type LConv } from "./locomo.ts";
 import { PROMPT_SHA, parseWriterReply, promptSha, renderSession, writerPrompt, type ChapterDraft, type MemoryDraft } from "./writer.ts";
 
@@ -29,6 +34,7 @@ const { values } = parseArgs({
     concurrency: { type: "string", default: "5" },
     "max-cost": { type: "string", default: "3" },
     "titles-cap": { type: "string", default: "150" },
+    transport: { type: "string", default: "claude-p" },
   },
 });
 
@@ -39,13 +45,18 @@ const MODEL = String(values.model);
 const TITLES_CAP = Number(values["titles-cap"]);
 const MAX_COST = Number(values["max-cost"]);
 
-const apiKey = process.env["ANTHROPIC_API_KEY"];
-if (apiKey === undefined || apiKey === "") {
-  console.error("ANTHROPIC_API_KEY is not set. Ingest calls Claude (about $1 for all ten conversations); retrieval does not.");
-  process.exit(2);
+const TRANSPORT = String(values.transport);
+if (TRANSPORT !== "claude-p" && TRANSPORT !== "api") throw new Error(`--transport claude-p|api, not ${TRANSPORT}`);
+let client: Anthropic | null = null;
+if (TRANSPORT === "api") {
+  const apiKey = process.env["ANTHROPIC_API_KEY"];
+  if (apiKey === undefined || apiKey === "") {
+    console.error("--transport api needs ANTHROPIC_API_KEY (or use the default, --transport claude-p, on a Claude subscription).");
+    process.exit(2);
+  }
+  client = new Anthropic({ apiKey, maxRetries: 6 });
 }
 if (promptSha(writerPrompt("<A>", "<B>")) !== PROMPT_SHA) throw new Error("the writer prompt no longer matches the build's");
-const client = new Anthropic({ apiKey, maxRetries: 6 });
 
 const storesDir = join(ROOT, "runs", String(values.run), "stores");
 assertRunDir(storesDir);
@@ -55,7 +66,13 @@ const log = (s: string): void => console.log(`${new Date().toISOString().slice(1
 let usd = 0;
 let stopped = false;
 
-async function write(system: string, prompt: string): Promise<{ text: string; usd: number; inTok: number; outTok: number; stop: string | null }> {
+/** One writer call through the chosen transport; `usd` is the API's list price, or claude -p's own estimate. */
+async function write(system: string, prompt: string, cwd: string): Promise<{ text: string; usd: number; inTok: number; outTok: number; stop: string | null }> {
+  if (client === null) {
+    const r = await claudeP(MODEL, system, prompt, cwd, (why) => log(`  claude -p: ${why}`));
+    spent(r.usd);
+    return r;
+  }
   const r = await client.messages.create({
     model: MODEL,
     max_tokens: 16000,
@@ -64,13 +81,17 @@ async function write(system: string, prompt: string): Promise<{ text: string; us
     messages: [{ role: "user", content: prompt }],
   });
   const cost = (r.usage.input_tokens * PRICE.input + r.usage.output_tokens * PRICE.output) / 1e6;
-  usd += cost;
+  spent(cost);
+  const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  return { text, usd: cost, inTok: r.usage.input_tokens, outTok: r.usage.output_tokens, stop: r.stop_reason };
+}
+
+function spent(x: number): void {
+  usd += x;
   if (usd > MAX_COST && !stopped) {
     stopped = true;
     log(`STOP: spend $${usd.toFixed(3)} passed --max-cost ${MAX_COST}`);
   }
-  const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-  return { text, usd: cost, inTok: r.usage.input_tokens, outTok: r.usage.output_tokens, stop: r.stop_reason };
 }
 
 type Store = ReturnType<typeof openStore>;
@@ -154,7 +175,7 @@ async function ingest(conv: LConv): Promise<void> {
       await boundary(cp, day);
       let reply: { drafts: MemoryDraft[]; chapters: ChapterDraft[] } | null = null;
       for (let attempt = 1; attempt <= 3 && reply === null; attempt++) {
-        const r = await write(system, renderSession(s, existingMemories(cp)));
+        const r = await write(system, renderSession(s, existingMemories(cp)), dir);
         tally.usd += r.usd;
         tally.inTok += r.inTok;
         tally.outTok += r.outTok;
@@ -192,13 +213,13 @@ async function ingest(conv: LConv): Promise<void> {
     throw err;
   }
   cp.close();
-  const record = { sessions: sessionsOf(conv).length, ...tally, writerModel: MODEL, writerThinking: "off", writerPromptSha: PROMPT_SHA, counterparts: packageVersion() };
+  const record = { sessions: sessionsOf(conv).length, ...tally, writerModel: MODEL, writerThinking: "off", transport: TRANSPORT, writerPromptSha: PROMPT_SHA, counterparts: packageVersion() };
   writeFileSync(join(dir, "ingest.json"), JSON.stringify(record, null, 2));
   log(`${conv.sample_id}: ${tally.minted} memories, ${tally.chapters} chapters, $${tally.usd.toFixed(3)}`);
 }
 
 const convs = loadConvs(String(values.data), values.convs);
-log(`ingesting ${convs.length} conversation(s) into runs/${values.run}/stores with ${MODEL}, counterparts ${packageVersion()}`);
+log(`ingesting ${convs.length} conversation(s) into runs/${values.run}/stores with ${MODEL} via ${TRANSPORT}, counterparts ${packageVersion()}`);
 const queue = [...convs];
 let failed = 0;
 await Promise.all(
