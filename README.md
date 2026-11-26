@@ -77,6 +77,18 @@ submitted number, not exactly on it. The scorer itself is deterministic. We ran 
 submitted stores (not distributed here) with the package at 0.3.54, and all 1,536 questions returned the
 submitted top-10 lists exactly.
 
+A fresh one-conversation check (conv-30, 81 questions) ran through `claude-p` on 0.3.54 on 2026-11-26. It
+built 170 memories and 19 chapters, against the build's 172 memories, at about $0.05.
+
+| conv-30 | R@1 | R@3 | R@5 | R@10 | MRR |
+|---|---|---|---|---|---|
+| submitted | 79.0% | 88.9% | 95.1% | 97.5% (79/81) | 85.5% |
+| fresh ingest | 72.8% | 82.7% | 90.1% | 95.1% (77/81) | 80.3% |
+
+The fresh store's top-10 lists share no ids with the submitted ones, because memory ids are minted anew. R@10
+agreed on 77 of 81 questions: 76 hit in both, 1 hit only here and 3 hit only in the submission. One
+conversation is a small sample, so read this as run-to-run noise in the writer, not as a measured gap.
+
 ## What differs from the original build
 
 - **Writer prompt.** The prompt is unchanged. `src/writer.ts` checks that its sha256 matches the build's
