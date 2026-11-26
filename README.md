@@ -73,21 +73,47 @@ bun run r10 --run mine         # scores; writes runs/mine/r10.jsonl and r10-summ
 Retrieval is local and free: no key, no network.
 
 **Not deterministic.** The LLM writer doesn't give the same memories twice, so a fresh ingest lands near the
-submitted number, not exactly on it. The scorer itself is deterministic. We ran it on copies of the ten
-submitted stores (not distributed here) with the package at 0.3.54, and all 1,536 questions returned the
-submitted top-10 lists exactly.
+submitted number, not exactly on it. The scorer itself is deterministic.
 
-A fresh one-conversation check (conv-30, 81 questions) ran through `claude-p` on 0.3.54 on 2026-11-26. It
-built 170 memories and 19 chapters, against the build's 172 memories, at about $0.05.
+### Results on 0.4.0 (2026-11-26)
 
-| conv-30 | R@1 | R@3 | R@5 | R@10 | MRR |
+**The submitted stores, rescored.** We ran the scorer on copies of the ten submitted stores (not distributed
+here) to see whether 0.4.0 recall alone moves the number.
+- R@10 is 95.0% (1,459 of 1,536), against the submitted 94.9% (1,458).
+- 1,530 of 1,536 top-10 lists are identical. The same check on 0.3.54 matched all 1,536.
+
+**A fresh build.** All ten conversations were ingested again through `claude-p` and scored with this repo,
+using 2,535 memories and 261 chapters.
+
+| | R@1 | R@3 | R@5 | R@10 | MRR |
 |---|---|---|---|---|---|
-| submitted | 79.0% | 88.9% | 95.1% | 97.5% (79/81) | 85.5% |
-| fresh ingest | 72.8% | 82.7% | 90.1% | 95.1% (77/81) | 80.3% |
+| submitted | 73.2% | 88.4% | 93.5% | 94.9% (1,458) | 81.5% |
+| this repo, fresh ingest | 72.4% | 87.9% | 92.5% | 94.6% (1,453) | 80.7% |
 
-The fresh store's top-10 lists share no ids with the submitted ones, because memory ids are minted anew. R@10
-agreed on 77 of 81 questions: 76 hit in both, 1 hit only here and 3 hit only in the submission. One
-conversation is a small sample, so read this as run-to-run noise in the writer, not as a measured gap.
+| category | n | R@10 submitted -> fresh | R@1 | MRR |
+|---|---|---|---|---|
+| single-hop | 841 | 96.8% -> 96.9% | 79.7% -> 80.1% | 86.6% -> 86.6% |
+| multi-hop | 282 | 93.3% -> 92.6% | 58.5% -> 55.7% | 71.1% -> 68.8% |
+| temporal | 321 | 95.6% -> 95.0% | 78.2% -> 75.7% | 85.1% -> 83.4% |
+| open-domain | 92 | 80.4% -> 78.3% | 41.3% -> 41.3% | 55.0% -> 53.7% |
+
+- **Per question:** 1,427 hit in both builds, 26 only in the fresh one and 31 only in the submission.
+- **Per conversation:** R@10 moved between -2.7 and +2.6 points (hits at 10, submitted -> fresh):
+
+| conversation | hits at 10 |
+|---|---|
+| conv-26 | 146 -> 142 |
+| conv-30 | 79 -> 79 |
+| conv-41 | 144 -> 147 |
+| conv-42 | 189 -> 193 |
+| conv-43 | 171 -> 169 |
+| conv-44 | 116 -> 113 |
+| conv-47 | 143 -> 142 |
+| conv-48 | 177 -> 182 |
+| conv-49 | 147 -> 144 |
+| conv-50 | 146 -> 142 |
+
+- **Usage:** about $0.79 by Claude Code's own estimate, drawn from subscription usage.
 
 ## What differs from the original build
 
