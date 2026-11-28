@@ -39,8 +39,11 @@ while LoCoMo and LongMemEval QA were being run. The R@10 measurement itself was 
 Requirements: [bun](https://bun.sh) 1.3 or later. Ingest also needs one way to call Claude (see the two
 transports below).
 
+Tested on macOS (Apple silicon) only. Linux should work the same way but hasn't been run. On Windows, use
+`--transport api`.
+
 ```sh
-bun install
+bun install --frozen-lockfile
 bun run fetch                  # data/locomo10.json, pinned commit, sha256-checked
 bun run ingest --run mine      # one store per conversation, in runs/mine/stores
 bun run r10 --run mine         # scores; writes runs/mine/r10.jsonl and r10-summary.json
@@ -51,9 +54,15 @@ bun run r10 --run mine         # scores; writes runs/mine/r10.jsonl and r10-summ
 - **`--transport claude-p` (the default).** This is how the submitted stores were built. It calls Haiku
   through Claude Code's print mode (`claude -p`) on your Claude subscription, so it needs Claude Code installed
   and logged in.
-  - Each call is sealed off from your own Claude Code setup: no settings (so none of your hooks or plugins),
-    no MCP servers, no tools, and no saved session. An `ANTHROPIC_API_KEY` in your environment is removed
-    from the call, so it bills the subscription.
+  - Each call is sealed off from your own Claude Code setup: no user, project or local settings (so none of
+    your hooks or plugins), no MCP servers, no tools, no saved session. Organization-managed settings still
+    apply.
+  - It bills the subscription. Anything in your environment that would move the call elsewhere is removed
+    from it: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`
+    and `CLAUDE_CODE_USE_VERTEX`.
+  - A `CLAUDE.md` in the working directory doesn't reach the writer: we checked with a canary file.
+  - `claude -p` still updates its own files under `~/.claude` (for example its config and caches), as any
+    Claude Code run does.
   - This matters if you run a memory tool such as Counterparts in Claude Code: its hooks never see these
     conversations. `src/claude-p.ts` refuses to make a call that lacks the seal.
 - **`--transport api`.** For people without Claude Code. It calls the Messages API directly with the same
@@ -63,8 +72,12 @@ bun run r10 --run mine         # scores; writes runs/mine/r10.jsonl and r10-summ
     this path is near the submission, not identical.
 
 - **One conversation:** add `--convs conv-30` to both steps for a quick check.
-- **Comparing with the submission:** add `--compare <submitted per-question json>` to `r10`. It prints the
+- **Comparing with the submission:** add `--compare results/submitted-r10.json` to `r10`. It prints the
   agreement per question.
+  - `results/submitted-r10.json` is the submitted per-question file: expected sessions, the ten retrieved
+    memory ids, their sessions and the rank.
+  - Its question text comes from LoCoMo (snap-research/locomo, CC BY-NC 4.0) and is shared under that
+    licence, non-commercially, with attribution to the LoCoMo authors.
 - **Resuming:** ingest skips conversations that are already built, so a stopped run resumes.
 - **Cost guard:** `--max-cost` (default $3) stops ingest when it is passed. Under `claude-p` the spend is
   Claude Code's own estimate, drawn from your subscription's usage rather than billed.
@@ -122,9 +135,11 @@ using 2,535 memories and 261 chapters.
 - **How the writer is called.** The default transport (`claude-p`) uses the same sealed `claude -p` call the
   original harness made. The Claude Code version differs, though: the build ran in October 2026, so the CLI
   around the prompt may not be byte-identical. `--transport api` is a further step away from the build.
-- **Package version.** The submitted stores were built and scored with Counterparts from October 2026
-  (around 0.3.28). This repo pins the published package. Recall has changed since, so the version is part of
-  the result.
+- **Package version.** The submitted stores were built by unreleased Counterparts master of 2026-10-19
+  (`f9fcefdc`, between 0.3.26 and 0.3.27; harness `7154f7b4`). The submitted R@10 was scored with master of
+  2026-10-20 (`a385ef95`, between 0.3.27 and 0.3.28; harness `c25627cf`).
+  - This repo pins the published package instead. Rescoring the submitted stores on 0.4.0 moves R@10 from
+    94.9% to 95.0%, so the version is part of the result.
 
 ## Layout
 
@@ -133,6 +148,7 @@ using 2,535 memories and 261 chapters.
 | `scripts/fetch-locomo.ts` | downloads `locomo10.json` into `data/` (gitignored) |
 | `src/ingest.ts` | builds the stores through the Haiku writer |
 | `src/r10.ts` | the scorer |
+| `results/submitted-r10.json` | the submitted per-question rows, for `--compare` |
 | `src/claude-p.ts` | the sealed `claude -p` call (the default transport) |
 | `src/writer.ts` | the writer prompt, word for word, and the reply parser |
 | `src/locomo.ts` | LoCoMo's data shape and dates |
@@ -155,5 +171,6 @@ store.
   - Running this benchmark is covered.
   - Each version changes to Apache 2.0 four years after it is published.
 - **The embedder weights** (`counterparts-model-potion`): MIT.
+- **`results/submitted-r10.json`:** contains LoCoMo question text, so it is under CC BY-NC 4.0 too.
 - **LoCoMo data:** from [snap-research/locomo](https://github.com/snap-research/locomo), under CC BY-NC 4.0
   (non-commercial). It isn't redistributed here: `bun run fetch` downloads it.
