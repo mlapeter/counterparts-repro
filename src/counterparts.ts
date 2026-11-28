@@ -21,6 +21,7 @@ const time = await load("core/time.ts");
 const embed = await load("adapters/claude-code/embed-client.ts");
 const vectors = await load("adapters/claude-code/vectors.ts");
 const mcp = await load("adapters/mcp/server.ts");
+const args = await load("adapters/mcp/server-args.ts");
 
 export const Counterpart = core.Counterpart;
 export const McpServer = mcp.McpServer;
@@ -29,6 +30,22 @@ export const saidByOf: (v: unknown) => string | null = store.saidByOf;
 export const statusOf: (v: unknown) => string | null = store.statusOf;
 export const parseCalendarDate: (v: unknown) => { text: string } | null = time.parseCalendarDate;
 export const backfillVectors = vectors.backfillVectors;
+
+/**
+ * A writer's `kind` read the way `session_end` reads it: one intake takes passes, a known synonym or word form
+ * is read as its kind ("event" -> fact), and anything else is dropped (null) so the memory is kept without it.
+ * This is the product's own reader (`normalizeMemoryFields`), given only the kind; `read` says what it did.
+ */
+export async function readKind(raw: string, today: string): Promise<{ kind: string | null; read: "as-sent" | "aliased" | "dropped" }> {
+  if (args.isKind(raw)) return { kind: raw, read: "as-sent" };
+  try {
+    const rec = await args.normalizeMemoryFields({ content: "-", kind: raw }, "content", { today }, new args.WriteNotes());
+    if (args.isKind(rec["kind"])) return { kind: rec["kind"] as string, read: "aliased" };
+  } catch {
+    // an unreadable kind is dropped, as session_end drops it
+  }
+  return { kind: null, read: "dropped" };
+}
 
 export function packageVersion(): string {
   return (JSON.parse(readFileSync(join(PKG, "..", "package.json"), "utf8")) as { version: string }).version;

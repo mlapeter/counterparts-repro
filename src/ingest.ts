@@ -20,7 +20,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { ABOUT_MARKS, ROOT, assertRunDir, backfillVectors, embedder, openStore, packageVersion, parseCalendarDate, saidByOf, statusOf } from "./counterparts.ts";
+import { ABOUT_MARKS, ROOT, assertRunDir, backfillVectors, embedder, openStore, packageVersion, parseCalendarDate, readKind, saidByOf, statusOf } from "./counterparts.ts";
 import { claudeP } from "./claude-p.ts";
 import { loadConvs, sessionsOf, type LConv } from "./locomo.ts";
 import { PROMPT_SHA, parseWriterReply, promptSha, renderSession, writerPrompt, type ChapterDraft, type MemoryDraft } from "./writer.ts";
@@ -119,16 +119,27 @@ const aboutOf = (v: string | undefined): string | null => (v !== undefined && AB
 /**
  * Each draft through the product's session-end deposit, as `session_end` passes it: `updates` and `how` as the
  * writer sent them (`how` only when it is one the product reads), the entry's earlier siblings, the three dated
- * fields read the way the MCP door reads them (an unreadable one dropped, the memory kept), and the `about` mark.
+ * fields read the way the MCP door reads them (an unreadable one dropped, the memory kept), the `kind` read as
+ * `session_end` reads it (a synonym aliased, an unknown kind dropped, the memory kept), and the `about` mark.
  */
-async function deposit(cp: Store, drafts: readonly MemoryDraft[], session: string): Promise<{ minted: number; refused: Record<string, number> }> {
+async function deposit(cp: Store, drafts: readonly MemoryDraft[], session: string, today: string): Promise<{ minted: number; refused: Record<string, number>; kinds: Record<string, number> }> {
   let minted = 0;
   const refused: Record<string, number> = {};
+  const kinds: Record<string, number> = {};
   const siblings: string[] = [];
   for (const d of drafts) {
     const draft: Record<string, unknown> = { content: d.content };
     if (d.title !== undefined) draft["title"] = d.title;
-    if (d.kind !== undefined) draft["kind"] = d.kind;
+    if (d.kind !== undefined) {
+      // As session_end does: a synonym is read as its kind, an unknown kind is dropped and the memory kept.
+      const k = await readKind(d.kind, today);
+      if (k.kind !== null) draft["kind"] = k.kind;
+      if (k.read !== "as-sent") {
+        const key = `${k.read}:${d.kind}${k.kind !== null && k.read === "aliased" ? `->${k.kind}` : ""}`;
+        kinds[key] = (kinds[key] ?? 0) + 1;
+        log(`  ${session}: kind "${d.kind}" ${k.read}${k.read === "aliased" ? ` as ${k.kind}` : ""}`);
+      }
+    }
     if (d.updates !== undefined) {
       draft["updates"] = d.updates;
       if (d.howSent !== undefined && ["changed", "corrected", "open"].includes(d.howSent)) draft["how"] = d.howSent;
@@ -153,7 +164,7 @@ async function deposit(cp: Store, drafts: readonly MemoryDraft[], session: strin
       refused[k] = (refused[k] ?? 0) + 1;
     }
   }
-  return { minted, refused };
+  return { minted, refused, kinds };
 }
 
 /** The keyless boundary, as the product's worker runs it: no sweep, the cycle on `date`. */
@@ -169,7 +180,7 @@ async function ingest(conv: LConv): Promise<void> {
   const system = writerPrompt(String(conv.conversation["speaker_a"]), String(conv.conversation["speaker_b"]));
   let now = 0;
   const cp = openStore(join(dir, "store"), () => now);
-  const tally = { minted: 0, refused: {} as Record<string, number>, chapters: 0, usd: 0, inTok: 0, outTok: 0, repairs: 0, cutOff: 0 };
+  const tally = { minted: 0, refused: {} as Record<string, number>, chapters: 0, usd: 0, inTok: 0, outTok: 0, repairs: 0, cutOff: 0, kinds: {} as Record<string, number> };
   try {
     for (const s of sessionsOf(conv)) {
       if (stopped) throw new Error("stopped by --max-cost");
@@ -198,9 +209,10 @@ async function ingest(conv: LConv): Promise<void> {
       }
       if (reply === null) throw new Error(`writer gave no usable JSON for ${session}`);
       now = s.at + 60 * 60_000;
-      const t = await deposit(cp, reply.drafts, session);
+      const t = await deposit(cp, reply.drafts, session, day);
       tally.minted += t.minted;
       for (const [k, v] of Object.entries(t.refused)) tally.refused[k] = (tally.refused[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(t.kinds)) tally.kinds[k] = (tally.kinds[k] ?? 0) + v;
       for (const c of reply.chapters) {
         const about = aboutOf(c.about);
         const opts = { day: s.n, happenedOn: day, model: MODEL, scope: SCOPE, ...(c.title === undefined ? {} : { title: c.title }), ...(about === null ? {} : { about }) };

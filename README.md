@@ -130,6 +130,13 @@ using 2,535 memories and 261 chapters.
 
 ## What differs from the original build
 
+- **Unknown kinds (fixed 2026-11-27, after the 0.4.0 run above).** The 0.4.0 ingest refused 14 memories as
+  `KIND_UNKNOWN`. The harness had passed the writer's raw `kind` straight to the core deposit; the product's
+  own `remember` and `session_end` paths read a synonym as its kind and drop an unknown one, keeping the
+  memory.
+  - Ingest now reads `kind` with the product's own reader and records each aliased or dropped kind, with its
+    raw word, in `ingest.json`.
+  - The 0.4.0 numbers above were built before this fix.
 - **Writer prompt.** The prompt is unchanged. `src/writer.ts` checks that its sha256 matches the build's
   recorded `writerPromptSha` (`82aefc278898`), and ingest refuses to run if it doesn't.
 - **How the writer is called.** The default transport (`claude-p`) uses the same sealed `claude -p` call the
