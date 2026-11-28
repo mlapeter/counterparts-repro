@@ -7,7 +7,7 @@
  * conversations. Every call here loads NO setting source (so no user, project or local settings: no hooks, no
  * plugins), only the MCP servers it names (none), no tools, and no saved session. `assertSealed` refuses a call
  * that lacks any of those. An `ANTHROPIC_API_KEY` in the environment would make the CLI bill the API instead of
- * the subscription, so it is stripped, as are any `COUNTERPARTS_*` variables but the explicit-dir guard.
+ * the subscription, so it is stripped (with any auth token, base URL or Bedrock/Vertex switch), as are any `COUNTERPARTS_*` variables but the explicit-dir guard.
  */
 
 export const SEAL = ["--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--tools", ""] as const;
@@ -19,7 +19,8 @@ export function planClaudeP(model: string, system: string): { args: string[]; en
   assertSealed(args);
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v === undefined || k === "ANTHROPIC_API_KEY") continue;
+    // Anything that would move the call off the subscription (an API key or token, another endpoint or cloud).
+    if (v === undefined || ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"].includes(k)) continue;
     if (k.startsWith("COUNTERPARTS_") || k === "CLAUDE_PROJECT_DIR" || k.startsWith("CLAUDE_CODE_SESSION")) continue;
     env[k] = v;
   }
@@ -33,6 +34,8 @@ export function assertSealed(args: readonly string[]): void {
   if (ss < 0 || args[ss + 1] !== "") throw new Error('preflight: --setting-sources "" missing (your hooks would run)');
   if (!args.includes("--strict-mcp-config")) throw new Error("preflight: --strict-mcp-config missing (your MCP servers would load)");
   if (!args.includes("--no-session-persistence")) throw new Error("preflight: --no-session-persistence missing");
+  const tools = args.indexOf("--tools");
+  if (tools < 0 || args[tools + 1] !== "") throw new Error('preflight: --tools "" missing (the writer would get tools)');
 }
 
 const isLimit = (t: string): boolean => /usage limit|hit your limit|limit reached|rate.?limit|overloaded|529|too many requests/i.test(t);

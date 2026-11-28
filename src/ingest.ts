@@ -47,6 +47,10 @@ const MAX_COST = Number(values["max-cost"]);
 
 const TRANSPORT = String(values.transport);
 if (TRANSPORT !== "claude-p" && TRANSPORT !== "api") throw new Error(`--transport claude-p|api, not ${TRANSPORT}`);
+if (TRANSPORT === "claude-p" && Bun.which("claude") === null) {
+  console.error("--transport claude-p needs the Claude Code CLI (`claude`) on your PATH, logged in to a Claude subscription. Install it, or use --transport api with ANTHROPIC_API_KEY.");
+  process.exit(2);
+}
 let client: Anthropic | null = null;
 if (TRANSPORT === "api") {
   const apiKey = process.env["ANTHROPIC_API_KEY"];
