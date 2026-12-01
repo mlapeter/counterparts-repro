@@ -4,7 +4,9 @@ This repo rebuilds Counterparts' LoCoMo retrieval number from the public npm pac
 [`counterparts`](https://www.npmjs.com/package/counterparts), pinned to **0.4.0**. Counterparts is a memory
 layer for Claude: an MCP server that keeps long-term memory across sessions.
 
-Submitted result: **R@10 94.9%** (1,458 of 1,536 questions). R@1 is 73.2%, R@5 93.5% and MRR 81.5%.
+Result on a fresh build with this repo: **R@10 94.6%** (1,453 of 1,536 questions). R@1 is 72.4%, R@5 92.5%
+and MRR 80.7%. Our original run scored R@10 94.9% (1,458); the LLM writer varies between builds, so a rerun
+lands near these, not exactly on them (see "Results on 0.4.0" below).
 
 ## What it measures
 
